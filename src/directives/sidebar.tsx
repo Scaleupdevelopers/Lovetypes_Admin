@@ -17,15 +17,15 @@ const Sidebar = () => {
   const handleLogout = async () => {
     const loginData = getSession();
 
-    clearSession();
-    navigate(config.baseUrl, { replace: true });
-
     try {
-      if (loginData?.refreshToken) {
-        await apiLogout({ refreshToken: loginData.refreshToken });
+      if (loginData?.accessToken) {
+        await apiLogout();
       }
     } catch (error) {
       console.error("Logout API failed:", error);
+    } finally {
+      clearSession();
+      navigate(config.baseUrl, { replace: true });
     }
   };
 

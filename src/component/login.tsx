@@ -2,12 +2,11 @@ import React, { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { buildPath } from "../coreFIles/config";
 import { FaEye, FaEyeSlash, FaMoon, FaSun } from "react-icons/fa";
-import { useFormik } from "formik";
 import { useNavigate } from "react-router-dom";
 import "../styles/login.css";
 import { adminLogin } from "../Action/action";
 import { hasSession, setSession } from "../coreFIles/session";
-import type { ApiSuccessResponse, LoginSession } from "../types/auth";
+import type { AdminAuthResponse, ApiSuccessResponse, LoginSession } from "../types/auth";
 import { useTheme } from "../theme/ThemeContext";
 
 interface LoginValues {
@@ -17,14 +16,15 @@ interface LoginValues {
 
 type LoginErrors = Partial<Record<keyof LoginValues, string>>;
 
-const TEMP_ADMIN_CREDENTIALS = {
-  email: "admin@gmail.com",
-  password: "123",
-};
-
 const Login = () => {
   const [loading, setLoading] = useState(false);
   const [eyelogin, seteyelogin] = useState(true);
+  const [formValues, setFormValues] = useState<LoginValues>({ email: "", password: "" });
+  const [formErrors, setFormErrors] = useState<LoginErrors>({});
+  const [touchedFields, setTouchedFields] = useState<Record<keyof LoginValues, boolean>>({
+    email: false,
+    password: false,
+  });
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
@@ -50,50 +50,69 @@ const Login = () => {
     return errors;
   };
 
-  const loginFormik = useFormik({
-    initialValues: { email: "", password: "" },
-    validate: validateLogin,
-    onSubmit: async (values: LoginValues) => {
-      try {
-        setLoading(true);
-        const normalizedEmail = values.email.trim().toLowerCase();
-        const normalizedPassword = values.password.trim();
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = event.target;
+    const fieldName = name as keyof LoginValues;
+    const updatedValues = { ...formValues, [fieldName]: value };
 
-        if (
-          normalizedEmail === TEMP_ADMIN_CREDENTIALS.email.toLowerCase() &&
-          normalizedPassword === TEMP_ADMIN_CREDENTIALS.password
-        ) {
-          setSession({
-            user: {
-              _id: "temp-admin",
-              name: "Admin User",
-              email: TEMP_ADMIN_CREDENTIALS.email,
-              role: "ADMIN",
-              permissions: [],
-            },
-          });
-          toast.success("Signed in successfully");
-          navigate(buildPath("dashboard"), { replace: true });
-          return;
-        }
+    setFormValues(updatedValues);
 
-        const responseData = await adminLogin<LoginValues>(values) as ApiSuccessResponse<LoginSession>;
+    if (touchedFields[fieldName]) {
+      setFormErrors(validateLogin(updatedValues));
+    }
+  };
 
-        if (!responseData?.success || !responseData?.data?.user) {
-          toast.error(responseData?.msg || "Invalid email or password");
-          return;
-        }
+  const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
+    const fieldName = event.target.name as keyof LoginValues;
+    const updatedTouchedFields = { ...touchedFields, [fieldName]: true };
 
-        setSession(responseData.data);
-        toast.success(responseData.msg || "Signed in successfully");
-        navigate(buildPath("dashboard"), { replace: true });
-      } catch (error) {
-        toast.error("Unable to sign in. Please verify your credentials and API setup.");
-      } finally {
-        setLoading(false);
+    setTouchedFields(updatedTouchedFields);
+    setFormErrors(validateLogin(formValues));
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const validationErrors = validateLogin(formValues);
+    setTouchedFields({ email: true, password: true });
+    setFormErrors(validationErrors);
+
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const responseData = await adminLogin<LoginValues>(formValues) as ApiSuccessResponse<AdminAuthResponse>;
+      const adminData = responseData?.data;
+
+      if (!responseData?.success || !adminData?.email || !adminData?.accessToken) {
+        toast.error(responseData?.message || responseData?.msg || "Invalid email or password");
+        return;
       }
-    },
-  });
+
+      const sessionData: LoginSession = {
+        user: {
+          _id: adminData._id,
+          username: adminData.username || adminData.email,
+          email: adminData.email,
+        },
+        accessToken: adminData.accessToken,
+        refreshToken: adminData.refreshToken,
+      };
+
+      setSession(sessionData);
+      toast.success(responseData.message || "Signed in successfully");
+      navigate(buildPath("dashboard"), { replace: true });
+    } catch (error: any) {
+      toast.error(
+        error?.response?.data?.message ||
+        "Unable to sign in. Please verify your credentials and API setup."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <>
@@ -135,7 +154,7 @@ const Login = () => {
                 <h2>Sign in to continue</h2>
               </div>
 
-              <form className="love-login-form" onSubmit={loginFormik.handleSubmit}>
+              <form className="love-login-form" onSubmit={handleSubmit} noValidate>
                 <div className="form-group text-start">
                   <label className="text-white mb-1">Email</label>
                   <input
@@ -143,12 +162,12 @@ const Login = () => {
                     className="form-control love-login-input"
                     placeholder="Enter your work email"
                     name="email"
-                    value={loginFormik.values.email}
-                    onChange={loginFormik.handleChange}
-                    onBlur={loginFormik.handleBlur}
+                    value={formValues.email}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
                   />
-                  {loginFormik.touched.email && loginFormik.errors.email && (
-                    <div className="text-danger">{loginFormik.errors.email}</div>
+                  {touchedFields.email && formErrors.email && (
+                    <div className="love-login-error">{formErrors.email}</div>
                   )}
                 </div>
 
@@ -160,9 +179,9 @@ const Login = () => {
                       className="form-control love-login-input"
                       placeholder="Enter your password"
                       name="password"
-                      value={loginFormik.values.password}
-                      onChange={loginFormik.handleChange}
-                      onBlur={loginFormik.handleBlur}
+                      value={formValues.password}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
                     />
                     <button
                       type="button"
@@ -173,8 +192,8 @@ const Login = () => {
                     </button>
                   </div>
 
-                  {loginFormik.touched.password && loginFormik.errors.password && (
-                    <div className="text-danger">{loginFormik.errors.password}</div>
+                  {touchedFields.password && formErrors.password && (
+                    <div className="love-login-error">{formErrors.password}</div>
                   )}
                 </div>
 

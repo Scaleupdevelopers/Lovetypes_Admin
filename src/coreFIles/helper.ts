@@ -3,86 +3,119 @@ import config from './config';
 import { buildPath } from './config';
 import { clearSession, getSession, setSession } from './session';
 const serverPath = config.API_URL;
+const refreshTokenPath = "admin/refresh-token";
 
+const redirectToLogin = (): void => {
+    clearSession();
+    window.location.href = buildPath("login");
+};
 
-export const request = async <T = unknown>(path: string, data?: T, method: string): Promise<AxiosResponse> => {
+const refreshAdminSession = async (): Promise<string | null> => {
+    const stored = getSession();
+
+    if (!stored?.refreshToken) {
+        redirectToLogin();
+        return null;
+    }
+
     try {
-        const tokenData = getSession();
+        const refreshRes = await axios.post(`${serverPath}/${refreshTokenPath}`, {
+            refreshToken: stored.refreshToken,
+        });
 
-        const axiosOptions: AxiosRequestConfig = {
-            method,
-            url: `${serverPath}/${path}`,
-            headers: {
-                "Content-Type": "application/json",
-                Authorization: tokenData ? `Bearer ${tokenData.accessToken}` : "",
-            },
-        };
+        const newAccessToken = refreshRes.data?.data?.accessToken;
+        const newRefreshToken = refreshRes.data?.data?.refreshToken;
 
-        if (method === "GET") {
-            axiosOptions.params = data;
-        } else {
-            axiosOptions.data = data;
+        if (!newAccessToken || !newRefreshToken) {
+            redirectToLogin();
+            return null;
         }
 
-        const response = await axios(axiosOptions);
-        return response;
-    } catch (error) {
-        if (error?.response && error.response.status === 401) {
-            console.log("Access token expired, refreshing...");
+        setSession({
+            ...stored,
+            accessToken: newAccessToken,
+            refreshToken: newRefreshToken,
+        });
 
-            const stored = getSession();
-
-            if (!stored?.refreshToken) {
-                clearSession();
-                window.location.href = buildPath("login");
-                return;
-            }
-
-            try {
-                const refreshRes = await axios.post(`${serverPath}/auth/refresh-token`, {
-                    refreshToken: stored.refreshToken,
-                });
-
-                const newData = {
-                    ...stored,
-                    accessToken: refreshRes.data.accessToken,
-                    refreshToken: refreshRes.data.refreshToken,
-                };
-                setSession(newData);
-
-                return request(path, data, method);
-
-            } catch (refreshErr) {
-                clearSession();
-                window.location.href = buildPath("login");
-                return;
-            }
-        }
-
-        throw error;
+        return newAccessToken;
+    } catch {
+        redirectToLogin();
+        return null;
     }
 };
 
+const buildAuthHeaders = (contentType?: string): Record<string, string> => {
+    const tokenData = getSession();
+    const headers: Record<string, string> = {
+        Authorization: tokenData?.accessToken ? `Bearer ${tokenData.accessToken}` : "",
+    };
 
-export const requestFormData = <T extends Record<string, string | Blob>>(path: string, data: T, method: string) => {
-    const loginData = getSession();
+    if (contentType) {
+        headers["Content-Type"] = contentType;
+    }
+
+    return headers;
+};
+
+const executeRequest = async <T = unknown>(
+    path: string,
+    data: T | undefined,
+    method: string,
+    isFormData = false,
+): Promise<AxiosResponse> => {
+    const axiosOptions: AxiosRequestConfig = {
+        method,
+        url: `${serverPath}/${path}`,
+        headers: isFormData ? buildAuthHeaders() : buildAuthHeaders("application/json"),
+    };
+
+    if (method === "GET") {
+        axiosOptions.params = data;
+    } else {
+        axiosOptions.data = data;
+    }
+
+    return axios(axiosOptions);
+};
+
+const requestWithRefresh = async <T = unknown>(
+    path: string,
+    data: T | undefined,
+    method: string,
+    isFormData = false,
+    hasRetried = false,
+): Promise<AxiosResponse> => {
+    try {
+        return await executeRequest(path, data, method, isFormData);
+    } catch (error: any) {
+        const isUnauthorized = error?.response?.status === 401;
+        const isRefreshRequest = path === refreshTokenPath;
+
+        if (!isUnauthorized || hasRetried || isRefreshRequest) {
+            throw error;
+        }
+
+        const refreshedAccessToken = await refreshAdminSession();
+
+        if (!refreshedAccessToken) {
+            throw error;
+        }
+
+        return requestWithRefresh(path, data, method, isFormData, true);
+    }
+};
+
+export const request = async <T = unknown>(path: string, data?: T, method: string): Promise<AxiosResponse> =>
+    requestWithRefresh(path, data, method);
+
+
+export const requestFormData = async <T extends Record<string, string | Blob>>(path: string, data: T, method: string) => {
     const form_data = new FormData();
     for (const key in data) {
         form_data.append(key, data[key]);
     }
-    
-    const options: AxiosRequestConfig = {
-        method: method,
-        url: `${serverPath}/${path}`,
-        data: form_data,
-        headers: {
-            Authorization: loginData ? `Bearer ${loginData?.accessToken}` : ''
-        },
-    };
-    
-    const res = axios(options);
-    res.then(() => {});
-    return res;
+
+    return requestWithRefresh(path, form_data, method, true);
 };
 
 export const postRequest = async <T = unknown>(path: string, data?: T) => await request(path, data, 'POST');

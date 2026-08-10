@@ -67,8 +67,8 @@ const Header = () => {
                   className="user-avatar"
                 />
                 <div className="user-info">
-                  <p className="user-name">{loginData?.user.name}</p>
-                  <p className="user-role">{loginData?.user.role}</p>
+                  <p className="user-name">{loginData?.user.username}</p>
+                  <p className="user-role">{loginData?.user.email}</p>
                 </div>
               </div>
               <div className="user-menu-dropdown">

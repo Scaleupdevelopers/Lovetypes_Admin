@@ -2,10 +2,8 @@ export type ThemeMode = "dark" | "light";
 
 export interface AuthUser {
   _id?: string;
-  name: string;
   email: string;
-  role: string;
-  permissions?: string[];
+  username: string;
   password?: string;
 }
 
@@ -17,6 +15,15 @@ export interface LoginSession {
 
 export interface ApiSuccessResponse<T> {
   success: boolean;
-  msg: string;
+  msg?: string;
+  message?: string;
   data: T;
+}
+
+export interface AdminAuthResponse {
+  _id?: string;
+  username?: string;
+  email: string;
+  accessToken?: string;
+  refreshToken?: string;
 }

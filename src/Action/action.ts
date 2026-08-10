@@ -8,18 +8,18 @@ import {
 //------------------|| USER AUTH ||------------------//
 
 export const adminLogin = async <T = unknown>(data: T) => {
-  const res = await postRequest("auth/login", data);
+  const res = await postRequest("admin/login", data);
   return res.data;
 };
 
-export const logout = async <T = unknown>(data: T) => {
-  const res = await postRequest("auth/logout", data);
+export const logout = async () => {
+  const res = await postRequest("admin/logout");
   return res.data;
 };
 
 
 export const refreshTokenAPI = async <T = unknown>(data: T) => {
-  const res = await postRequest("auth/refresh-token", data);
+  const res = await postRequest("admin/refresh-token", data);
   return res.data;
 };
 

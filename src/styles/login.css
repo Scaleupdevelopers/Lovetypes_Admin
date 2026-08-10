@@ -259,6 +259,13 @@
   box-shadow: 0 0 0 3px rgba(66, 221, 202, 0.1);
 }
 
+.love-login-error {
+  margin-top: 6px;
+  color: #ff5f73;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .love-login-eye {
   position: absolute;
   top: 50%;
