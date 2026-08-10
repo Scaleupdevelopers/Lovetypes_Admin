@@ -1,0 +1,184 @@
+/* ===========================
+   GLOBAL FONTS & SETUP
+   =========================== */
+
+:root {
+  --accent-purple: #a78bfa;
+  --accent-green: #10b981;
+  --accent-red: #ef4444;
+}
+
+.dark-logo img {
+  width: 180px;
+}
+
+@font-face {
+  font-family: Saira;
+  font-style: normal;
+  font-weight: 400;
+  src: url(/assets/fonts/Saira-Regular.ttf);
+}
+
+@font-face {
+  font-family: Saira;
+  font-style: normal;
+  font-weight: 500;
+  src: url(/assets/fonts/Saira-Medium.ttf);
+}
+
+@font-face {
+  font-family: Saira;
+  font-style: normal;
+  font-weight: bold;
+  src: url(/assets/fonts/Saira-Bold.ttf);
+}
+
+@font-face {
+  font-family: Saira;
+  font-style: normal;
+  font-weight: 700;
+  src: url(/assets/fonts/Saira-ExtraBold.ttf);
+}
+
+/* ===========================
+   HTML & BODY DEFAULTS
+   =========================== */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--dark-bg);
+  color: var(--text-primary);
+  font-family: Saira, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+    'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+    'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+code {
+  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+}
+
+/* ===========================
+   SCROLLBAR STYLING GLOBAL
+   =========================== */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+/* ===========================
+   UTILITY CLASSES
+   =========================== */
+
+.as-react-table {
+  overflow-x: auto;
+}
+
+.greenText {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.redText {
+  color: var(--accent-red);
+  font-weight: 600;
+}
+
+/* ===========================
+   TRANSITIONS & ANIMATIONS
+   =========================== */
+
+* {
+  transition: background-color 0.3s ease, border-color 0.3s ease,
+    color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+/* Remove transitions from specific elements for performance */
+img,
+video {
+  transition: none !important;
+}
+
+/* ===========================
+   FOCUS & ACCESSIBILITY
+   =========================== */
+
+:focus-visible {
+  outline: 2px solid var(--accent-purple);
+  outline-offset: 2px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-purple);
+  outline-offset: 2px;
+}
+
+/* ===========================
+   RESPONSIVE ADJUSTMENTS
+   =========================== */
+
+@media (max-width: 768px) {
+  body {
+    font-size: 14px;
+  }
+
+  h1 {
+    font-size: 24px;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+
+  h3 {
+    font-size: 18px;
+  }
+}
+
+/* ===========================
+   PRINT STYLES
+   =========================== */
+
+@media print {
+  body {
+    background: white;
+    color: black;
+  }
+
+  .modern-header,
+  .modern-sidebar,
+  .no-print {
+    display: none;
+  }
+}
