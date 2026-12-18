@@ -1,90 +1,52 @@
-import React from 'react';
-import Header from '../directives/header';
-import Sidebar from '../directives/sidebar';
-import Footer from '../directives/footer';
-import { FaUsers, FaChartLine, FaBoxOpen, FaDollarSign } from 'react-icons/fa';
-import '../styles/dashboard.css';
+import { FaUsers, FaUserCheck, FaUserSlash, FaFlag, FaUserMinus } from "react-icons/fa";
+import { getDashboard } from "../Action/action";
+import { useAdminData } from "../coreFIles/useAdminData";
+import Header from "../directives/header";
+import Sidebar from "../directives/sidebar";
+import Footer from "../directives/footer";
+import "../styles/dashboard.css";
 
-interface DashboardStat {
-  title: string;
-  value: string;
-  change: string;
-  period: string;
-  icon: React.ReactNode;
-  accent: string;
-}
+const stats = [
+  { key: "total_users", title: "Total users", icon: FaUsers, accent: "teal" },
+  { key: "completed_profiles", title: "Completed profiles", icon: FaUserCheck, accent: "mint" },
+  { key: "reported_users", title: "Reported users", icon: FaFlag, accent: "violet" },
+  { key: "suspended_users", title: "Suspended users", icon: FaUserSlash, accent: "blue" },
+  { key: "deleted_users", title: "Deleted users", icon: FaUserMinus, accent: "rose" },
+] as const;
 
-const Dashboard = () => {
-  const stats: DashboardStat[] = [
-    {
-      title: 'Total Products',
-      value: '60',
-      change: '+12%',
-      period: 'this month',
-      icon: <FaChartLine />,
-      accent: 'teal',
-    },
-    {
-      title: 'Inventory',
-      value: '3,517',
-      change: '+8.2%',
-      period: 'units in stock',
-      icon: <FaUsers />,
-      accent: 'violet',
-    },
-    {
-      title: 'Orders',
-      value: '156',
-      change: '+24%',
-      period: 'total orders',
-      icon: <FaBoxOpen />,
-      accent: 'blue',
-    },
-    {
-      title: 'Average Price',
-      value: '$235.15',
-      change: '+5%',
-      period: 'per product',
-      icon: <FaDollarSign />,
-      accent: 'mint',
-    },
-  ];
-
+export default function Dashboard() {
+  const { data, error, reload } = useAdminData(getDashboard);
   return (
     <div className="admin-dashboard">
       <Header />
       <Sidebar />
-      <div className="content-wrapper">
+      <main className="content-wrapper">
         <section className="content">
-          <div className="welcome-section">
-            <div className="welcome-header">
-              <div className="welcome-content">
-                <h1 className="welcome-title">Dashboard</h1>
-                <p className="welcome-subtitle">Monitor your platform performance at a glance.</p>
-              </div>
+          <div className="welcome-header">
+            <h1 className="welcome-title">Dashboard</h1>
+            <p className="welcome-subtitle">Total users includes suspended accounts and excludes deleted accounts.</p>
+          </div>
+          {error ? (
+            <div role="alert">
+              <p>{error.message}</p>
+              <button className="btn btn-secondary" onClick={reload}>Retry</button>
             </div>
-
+          ) : !data ? <p role="status">Loading dashboard…</p> : (
             <div className="stats-grid">
-              {stats.map((stat, index) => (
-                <div key={index} className={`stat-card accent-${stat.accent}`}>
-                  <div className="stat-icon">{stat.icon}</div>
+              {stats.map(({ key, title, icon: Icon, accent }) => (
+                <div key={key} className={`stat-card accent-${accent}`}>
+                  <div className="stat-icon"><Icon /></div>
                   <div className="stat-content">
-                    <p className="stat-title">{stat.title}</p>
-                    <h3 className="stat-value">{stat.value}</h3>
-                    <div className="stat-change">
-                      <span className="change-amount">{stat.change}</span>
-                      <span className="change-period">{stat.period}</span>
-                    </div>
+                    <p className="stat-title">{title}</p>
+                    <h3 className="stat-value">{data[key]?.toLocaleString() ?? "—"}</h3>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          )}
         </section>
-      </div>
+      </main>
       <Footer />
     </div>
   );
-};
-
-export default Dashboard;
+}

@@ -1,124 +1,76 @@
-import axios, { type AxiosRequestConfig, type AxiosResponse } from 'axios';
-import config from './config';
-import { buildPath } from './config';
-import { clearSession, getSession, setSession } from './session';
-const serverPath = config.API_URL;
-const refreshTokenPath = "admin/refresh-token";
+import config from "./config";
+import { clearSession, getSession } from "./session";
 
-const redirectToLogin = (): void => {
+export class AdminError extends Error {
+  constructor(message: string, readonly status: number, readonly data?: unknown) {
+    super(message);
+  }
+}
+
+export function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "The request failed. Please try again later.";
+}
+
+// Login and protected routes have separate request limits.
+const retryAt = { login: 0, protected: 0 };
+
+function rateLimitError(until: number) {
+  const seconds = Math.ceil((until - Date.now()) / 1000);
+  return new AdminError(seconds > 0
+    ? `Too many requests. Try again in ${seconds} seconds.`
+    : "Too many requests. Please try again later.", 429);
+}
+
+export async function adminRequest<T>(
+  path: string,
+  method: "GET" | "POST",
+  body?: object,
+  signal?: AbortSignal,
+): Promise<T> {
+  const isLogin = path === "/login";
+  const session = isLogin ? null : getSession();
+  if (!isLogin && !session) {
     clearSession();
-    window.location.href = buildPath("login");
-};
+    throw new AdminError("Please sign in again.", 401);
+  }
 
-const refreshAdminSession = async (): Promise<string | null> => {
-    const stored = getSession();
+  // Authenticated logout must still revoke the token during a protected request cooldown.
+  const group = path === "/logout" ? null : isLogin ? "login" : "protected";
+  if (group && retryAt[group] > Date.now()) throw rateLimitError(retryAt[group]);
 
-    if (!stored?.refreshToken) {
-        redirectToLogin();
-        return null;
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (session) headers.set("Authorization", `Bearer ${session.token}`);
+
+  const timeout = AbortSignal.timeout(30000);
+  let response: Response | undefined;
+  let payload: { message?: string; data?: T };
+  try {
+    response = await fetch(config.API_URL + path, {
+      method, headers, cache: "no-store",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (response.status === 401 && session && session === getSession()) clearSession();
+    if (response.status === 429 && group) {
+      const seconds = Number(response.headers.get("Retry-After"));
+      if (Number.isFinite(seconds) && seconds > 0) retryAt[group] = Date.now() + seconds * 1000;
+      throw rateLimitError(retryAt[group]);
     }
+    payload = await response.json();
+  } catch (error) {
+    if (signal?.aborted || error instanceof AdminError) throw error;
+    if (response?.status === 401) throw new AdminError("Invalid credentials.", 401);
+    const reason = timeout.aborted ? "Request timed out." : response
+      ? "The API returned an unreadable response." : "Unable to reach the API.";
+    throw new AdminError(reason, response?.status ?? 0);
+  }
 
-    try {
-        const refreshRes = await axios.post(`${serverPath}/${refreshTokenPath}`, {
-            refreshToken: stored.refreshToken,
-        });
-
-        const newAccessToken = refreshRes.data?.data?.accessToken;
-        const newRefreshToken = refreshRes.data?.data?.refreshToken;
-
-        if (!newAccessToken || !newRefreshToken) {
-            redirectToLogin();
-            return null;
-        }
-
-        setSession({
-            ...stored,
-            accessToken: newAccessToken,
-            refreshToken: newRefreshToken,
-        });
-
-        return newAccessToken;
-    } catch {
-        redirectToLogin();
-        return null;
-    }
-};
-
-const buildAuthHeaders = (contentType?: string): Record<string, string> => {
-    const tokenData = getSession();
-    const headers: Record<string, string> = {
-        Authorization: tokenData?.accessToken ? `Bearer ${tokenData.accessToken}` : "",
-    };
-
-    if (contentType) {
-        headers["Content-Type"] = contentType;
-    }
-
-    return headers;
-};
-
-const executeRequest = async <T = unknown>(
-    path: string,
-    data: T | undefined,
-    method: string,
-    isFormData = false,
-): Promise<AxiosResponse> => {
-    const axiosOptions: AxiosRequestConfig = {
-        method,
-        url: `${serverPath}/${path}`,
-        headers: isFormData ? buildAuthHeaders() : buildAuthHeaders("application/json"),
-    };
-
-    if (method === "GET") {
-        axiosOptions.params = data;
-    } else {
-        axiosOptions.data = data;
-    }
-
-    return axios(axiosOptions);
-};
-
-const requestWithRefresh = async <T = unknown>(
-    path: string,
-    data: T | undefined,
-    method: string,
-    isFormData = false,
-    hasRetried = false,
-): Promise<AxiosResponse> => {
-    try {
-        return await executeRequest(path, data, method, isFormData);
-    } catch (error: any) {
-        const isUnauthorized = error?.response?.status === 401;
-        const isRefreshRequest = path === refreshTokenPath;
-
-        if (!isUnauthorized || hasRetried || isRefreshRequest) {
-            throw error;
-        }
-
-        const refreshedAccessToken = await refreshAdminSession();
-
-        if (!refreshedAccessToken) {
-            throw error;
-        }
-
-        return requestWithRefresh(path, data, method, isFormData, true);
-    }
-};
-
-export const request = async <T = unknown>(path: string, data?: T, method: string): Promise<AxiosResponse> =>
-    requestWithRefresh(path, data, method);
-
-
-export const requestFormData = async <T extends Record<string, string | Blob>>(path: string, data: T, method: string) => {
-    const form_data = new FormData();
-    for (const key in data) {
-        form_data.append(key, data[key]);
-    }
-
-    return requestWithRefresh(path, form_data, method, true);
-};
-
-export const postRequest = async <T = unknown>(path: string, data?: T) => await request(path, data, 'POST');
-export const PatchRequest = async <T = unknown>(path: string, data?: T) => await request(path, data, 'PATCH');
-export const deleteRequest = async <T = unknown>(path: string, data?: T) => await request(path, data, 'DELETE');
-export const getRequest = async <T = unknown>(path: string, data?: T) => await request(path, data, 'GET');
+  if (!response.ok) {
+    const fallback = isLogin && response.status === 401 ? "Invalid credentials." : "Admin request failed.";
+    throw new AdminError(payload?.message || fallback, response.status, payload?.data);
+  }
+  if (!payload?.data || typeof payload.data !== "object") {
+    throw new AdminError("The API response is missing data.", response.status);
+  }
+  return payload.data;
+}

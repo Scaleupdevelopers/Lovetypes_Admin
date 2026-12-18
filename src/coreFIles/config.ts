@@ -9,9 +9,14 @@ const normalizeBasePath = (value = "/"): string => {
   return trimmed ? `/${trimmed}/` : "/";
 };
 
+export const adminBaseUrl = (origin = ""): string => {
+  const base = origin.trim().replace(/\/+$/, "").replace(/\/api(?:\/admin)?$/, "");
+  return `${base}/api/admin`;
+};
+
 const config: AppConfig = {
   baseUrl: normalizeBasePath("/"),
-  API_URL: import.meta.env.VITE_API_URL,
+  API_URL: adminBaseUrl(import.meta.env.VITE_API_URL),
 };
 
 export const buildPath = (path = ""): string => {

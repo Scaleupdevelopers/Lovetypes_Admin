@@ -493,3 +493,261 @@ html[data-theme="dark"] .modal-content .btn-close {
     white-space: normal;
   }
 }
+
+.user-list-intro,
+.selection-actions,
+.list-pagination,
+.list-pagination label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.user-list-intro,
+.list-pagination {
+  justify-content: space-between;
+}
+
+.list-pagination {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.list-pagination label,
+.table-search {
+  margin-bottom: 0;
+}
+
+.user-list-page .list-pagination label {
+  color: var(--text-secondary);
+}
+
+html[data-theme] .user-list-page .suspend-button {
+  min-height: 36px;
+  padding-inline: 12px;
+}
+
+.user-list-page .toolbar-select {
+  width: auto;
+  padding-right: 16px;
+}
+
+.list-feedback {
+  width: 100%;
+  text-align: center;
+  padding: 36px 16px;
+  margin: 0;
+  background: var(--card-bg);
+  color: var(--text-secondary);
+}
+
+button.user-identity {
+  text-align: left;
+  padding: 0;
+  border: none;
+  gap: 10px;
+  background: transparent;
+  max-width: 100%;
+}
+
+.user-identity img {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.user-name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subscription {
+  text-transform: capitalize;
+}
+
+.status-banned,
+.user-list-page .suspend-button {
+  color: #ff98ae;
+  background: rgba(244, 98, 124, 0.1);
+  border: 1px solid rgba(244, 98, 124, 0.3);
+}
+
+.status-banned::before,
+.status-unknown::before {
+  background: currentColor;
+}
+
+.status-unknown {
+  color: var(--text-muted);
+  border-color: var(--border-color);
+}
+
+html[data-theme="light"] .status-banned,
+html[data-theme="light"] .suspend-button {
+  color: #ab2946;
+}
+
+html[data-theme="light"] .view-btn {
+  color: #195499;
+}
+
+.reports {
+  padding: 10px 0;
+  margin: 0;
+  list-style: none;
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.reports small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.reports li + li {
+  border-top: 1px solid var(--border-color);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+
+.modal .modal-content {
+  background: var(--card-bg);
+  color: var(--text-primary);
+}
+
+.modal .modal-body {
+  padding-bottom: 20px;
+}
+
+.modal .modal-footer .btn {
+  justify-content: center;
+}
+
+.modal .modal-title,
+.modal .modal-body,
+.modal .modal-body label,
+.profile-content h3,
+.push-preview h4 {
+  color: var(--text-primary);
+}
+
+.profile-content,
+.suspend-identity,
+.push-preview {
+  overflow-wrap: anywhere;
+}
+
+.profile-summary,
+.profile-photos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.profile-summary h3,
+.profile-summary p,
+.profile-summary .profile-photos {
+  margin-bottom: 6px;
+}
+
+.profile-photos img {
+  width: 84px;
+  height: 84px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.profile-content video {
+  width: 100%;
+  max-height: 320px;
+}
+
+.profile-content details {
+  border-top: 1px solid var(--border-color);
+}
+
+.profile-content summary {
+  padding: 16px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.profile-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.profile-fields dt {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.profile-fields dd {
+  margin: 0;
+}
+
+.profile-answers {
+  padding-left: 20px;
+}
+
+.push-form,
+.push-form label {
+  display: grid;
+  gap: 10px;
+}
+
+.push-form legend {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.push-form fieldset label {
+  display: flex;
+  align-items: center;
+}
+
+.push-form fieldset p,
+.push-result p {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.push-form input[type="radio"],
+.user-list-page input[type="checkbox"] {
+  position: static;
+  opacity: 1;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.push-preview {
+  white-space: pre-wrap;
+}
+
+.push-result {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+
+@media (max-width: 768px) {
+  .selection-actions {
+    width: 100%;
+  }
+
+  .user-list-page .table-toolbar .toolbar-select {
+    width: 100%;
+  }
+}

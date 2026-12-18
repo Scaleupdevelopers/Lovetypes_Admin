@@ -1,13 +1,16 @@
-import config, { buildPath } from "../coreFIles/config";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { toast } from "react-toastify";
+import { buildPath } from "../coreFIles/config";
+import { Link, useLocation } from "react-router-dom";
 import { logout as apiLogout } from "../Action/action";
-import { FaHome, FaUsers, FaSignOutAlt } from "react-icons/fa";
+import { FaHome, FaUsers, FaSignOutAlt, FaFlag, FaUserPlus } from "react-icons/fa";
+import { errorMessage } from "../coreFIles/helper";
 import { clearSession, getSession } from "../coreFIles/session";
 import '../styles/sidebar.css';
 
 const Sidebar = () => {
   const location = useLocation();
-  const navigate = useNavigate();
+  const [loggingOut, setLoggingOut] = useState(false);
   const pageUrl = location.pathname;
 
   const closeMobileSidebar = (): void => {
@@ -15,17 +18,15 @@ const Sidebar = () => {
   };
 
   const handleLogout = async () => {
-    const loginData = getSession();
-
+    if (loggingOut) return;
+    setLoggingOut(true);
+    const session = getSession();
     try {
-      if (loginData?.accessToken) {
-        await apiLogout();
-      }
+      await apiLogout();
     } catch (error) {
-      console.error("Logout API failed:", error);
+      if (session === getSession()) toast.error(`Signed out locally. ${errorMessage(error)}`);
     } finally {
-      clearSession();
-      navigate(config.baseUrl, { replace: true });
+      if (session === getSession()) clearSession();
     }
   };
 
@@ -57,14 +58,27 @@ const Sidebar = () => {
                   <span>Users</span>
                 </Link>
               </li>
+              <li className={`nav-item ${isActive("reported-users") ? "active" : ""}`}>
+                <Link to={buildPath("reported-users")} className="nav-link" onClick={closeMobileSidebar}>
+                  <FaFlag className="nav-icon" />
+                  <span>Reported users</span>
+                </Link>
+              </li>
+              <li className={`nav-item ${isActive("add-admin") ? "active" : ""}`}>
+                <Link to={buildPath("add-admin")} className="nav-link" onClick={closeMobileSidebar}>
+                  <FaUserPlus className="nav-icon" />
+                  <span>Add admin</span>
+                </Link>
+              </li>
             </ul>
           </div>
 
           <div className="nav-section logout-section">
             <ul className="nav-menu">
               <li className="nav-item logout-item">
-                <button 
-                  onClick={(e) => { e.preventDefault(); closeMobileSidebar(); handleLogout(); }} 
+                <button
+                  disabled={loggingOut}
+                  onClick={() => { closeMobileSidebar(); handleLogout(); }}
                   className="nav-link"
                 >
                   <FaSignOutAlt className="nav-icon" />

@@ -240,6 +240,10 @@
   margin-bottom: 0;
 }
 
+.love-login-form label {
+  color: var(--text-primary);
+}
+
 .love-login-input.form-control {
   height: 54px;
   padding: 0 16px;
