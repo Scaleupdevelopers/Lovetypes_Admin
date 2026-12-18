@@ -1,73 +1,39 @@
 import Cookies from "js-cookie";
 import type { LoginSession } from "../types/auth";
 
-export const SESSION_COOKIE_KEY = "LoveTypes";
-export const SESSION_STORAGE_KEY = "LoveTypes";
+let session: LoginSession | null = null;
+let expiryTimer: ReturnType<typeof setTimeout>;
+const listeners = new Set<() => void>();
 
-type LegacyLoginSession = LoginSession & {
-  user?: LoginSession["user"] & {
-    name?: string;
-  };
-};
+// Remove credentials saved by older versions without restoring them.
+if (typeof window !== "undefined") {
+  Cookies.remove("LoveTypes");
+  localStorage.removeItem("LoveTypes");
+  sessionStorage.removeItem("LoveTypes");
+}
 
-const isValidSession = (session: LoginSession | null): session is LoginSession =>
-  Boolean(
-    session?.user?._id &&
-    session.user.username &&
-    session.user.email &&
-    session.accessToken
-  );
+export function subscribeSession(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
 
-const clearBrowserStorage = (): void => {
-  Cookies.remove(SESSION_COOKIE_KEY);
-  localStorage.removeItem(SESSION_STORAGE_KEY);
-  sessionStorage.removeItem(SESSION_STORAGE_KEY);
-};
+export function getSession(): LoginSession | null {
+  return session && Date.parse(session.expires_at) > Date.now() ? session : null;
+}
 
-export const getSession = (): LoginSession | null => {
-  const sessionCookie = Cookies.get(SESSION_COOKIE_KEY);
+export function clearSession() {
+  clearTimeout(expiryTimer);
+  session = null;
+  listeners.forEach(listener => listener());
+}
 
-  if (!sessionCookie) {
-    return null;
+export function setSession(next: LoginSession) {
+  const remaining = Date.parse(next.expires_at) - Date.now();
+  if (!next.email || !next.token || !(remaining > 0)) {
+    throw new Error("The server returned an invalid or expired session. Please sign in again.");
   }
-
-  try {
-    const parsedSession = JSON.parse(sessionCookie) as LegacyLoginSession;
-
-    if (!parsedSession?.user?.email) {
-      clearBrowserStorage();
-      return null;
-    }
-
-    const normalizedSession: LoginSession = {
-      ...parsedSession,
-      user: {
-        ...parsedSession.user,
-        username: parsedSession.user.username || parsedSession.user.name || parsedSession.user.email,
-        email: parsedSession.user.email,
-      },
-    } as LoginSession;
-
-    if (!isValidSession(normalizedSession)) {
-      clearBrowserStorage();
-      return null;
-    }
-
-    return normalizedSession;
-  } catch {
-    clearBrowserStorage();
-    return null;
-  }
-};
-
-export const setSession = (session: LoginSession): void => {
-  Cookies.set(SESSION_COOKIE_KEY, JSON.stringify(session), { expires: 1 });
-  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-  sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
-};
-
-export const clearSession = (): void => {
-  clearBrowserStorage();
-};
-
-export const hasSession = (): boolean => getSession() !== null;
+  clearTimeout(expiryTimer);
+  session = { email: next.email, token: next.token, expires_at: next.expires_at };
+  expiryTimer = setTimeout(clearSession, remaining);
+  listeners.forEach(listener => listener());
+}

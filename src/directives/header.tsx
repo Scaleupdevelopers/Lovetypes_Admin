@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from "react-router-dom";
-import config, { buildPath } from '../coreFIles/config'
+import { buildPath } from '../coreFIles/config'
 import { FaAlignLeft, FaMoon, FaSun } from "react-icons/fa";
 import '../styles/header.css';
 import { getSession } from '../coreFIles/session';
@@ -41,12 +41,12 @@ const Header = () => {
             >
               <FaAlignLeft />
             </button>
-            <a href={config.baseUrl} className="header-logo">
+            <Link to={buildPath("dashboard")} className="header-logo">
               <span className="logo-text">
                 <span className="logo-text-light">Love</span>
                 <span className="logo-text-accent">Types</span>
               </span>
-            </a>
+            </Link>
           </div>
 
           <div className="header-right">
@@ -67,8 +67,8 @@ const Header = () => {
                   className="user-avatar"
                 />
                 <div className="user-info">
-                  <p className="user-name">{loginData?.user.username}</p>
-                  <p className="user-role">{loginData?.user.email}</p>
+                  <p className="user-name">Administrator</p>
+                  <p className="user-role" title={loginData?.email}>{loginData?.email}</p>
                 </div>
               </div>
               <div className="user-menu-dropdown">

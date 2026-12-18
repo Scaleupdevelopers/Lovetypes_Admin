@@ -1,7 +1,6 @@
-import { Intent,Position,Toaster } from "@blueprintjs/core";
+import { Position, Toaster } from "@blueprintjs/core";
 
 export default Toaster.create({
-    position:Position.TOP,
-    intent:Intent.PRIMARY,
-    maxToasts:1
-})
+  position: Position.TOP,
+  maxToasts: 1,
+});

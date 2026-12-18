@@ -1,0 +1,681 @@
+{
+  "info": {
+    "name": "LoveType Admin",
+    "description": "Run only against an isolated test server with simulated Firebase. This collection creates an admin, broadcasts notifications and suspends a user. Provide the origin, test credentials and fixture IDs as variables. All requests except login require the admin bearer token.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{adminToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newAdminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newAdminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "loggedOutId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportedUserId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Sign in",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/login",
+            "description": "Use the fixture admin email and password (12 characters minimum, 72 UTF-8 bytes maximum). Returns a token, expiry and email. Saves the token for protected requests.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Sign in result\", () => {",
+                  "  pm.expect(data.email).to.equal(pm.variables.get(\"adminEmail\").trim().toLowerCase());",
+                  "  pm.expect(data.token).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(Date.parse(data.expires_at)).to.be.above(Date.now());",
+                  "  pm.collectionVariables.set(\"adminToken\", data.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/accounts",
+            "description": "Provide a unique new admin email and password. Creates an admin and returns the normalized email without replacing the current session.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newAdminEmail}}\",\n  \"password\": \"{{newAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Create admin result\", () => {",
+                  "  pm.expect(data.email).to.equal(pm.variables.get(\"newAdminEmail\").trim().toLowerCase());",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/accounts",
+            "description": "Repeat account creation with the existing email. Expect a conflict and no account changes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{newAdminEmail}}\",\n  \"password\": \"{{newAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Reject duplicate email result\", () => {",
+                  "  pm.expect(data).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/dashboard",
+            "description": "Fetch all five independent account counts with the admin token. No body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Dashboard result\", () => {",
+                  "  [\"total_users\", \"deleted_users\", \"suspended_users\", \"reported_users\", \"completed_profiles\"].forEach(key => {",
+                  "    pm.expect(data[key]).to.be.a(\"number\").and.at.least(0);",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/users?search=&page=1&limit=20&sort_by=created_at&sort_order=desc",
+            "description": "Search by name or email and sort by name or created_at. Optional page and limit control the returned users and totals."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"List users result\", () => {",
+                  "  pm.expect(data.users).to.be.an(\"array\");",
+                  "  pm.expect(data.page).to.equal(1);",
+                  "  pm.expect(data.limit).to.equal(20);",
+                  "  pm.expect(data.totalPages).to.equal(Math.ceil(data.total / data.limit));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read user profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/user/{{userId}}",
+            "description": "Provide a non-deleted user ID. Returns the profile, plan, onboarding fields and quiz answers directly in data."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Read user profile result\", () => {",
+                  "  pm.expect(data._id).to.equal(pm.variables.get(\"userId\"));",
+                  "  pm.expect(data.lovetype_answers).to.be.an(\"array\");",
+                  "  pm.expect(data.loveq_answers).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List reported users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/reported-users?search=&page=1&limit=20&sort_by=created_at&sort_order=desc",
+            "description": "Use the same optional search, sort, page and limit as Users. Returns one row per reported user, with all report reasons and timestamps."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"List reported users result\", () => {",
+                  "  pm.expect(data.users).to.be.an(\"array\");",
+                  "  pm.expect(data.page).to.equal(1);",
+                  "  pm.expect(data.limit).to.equal(20);",
+                  "  pm.expect(data.totalPages).to.equal(Math.ceil(data.total / data.limit));",
+                  "  const user = data.users.find(row => row._id === pm.variables.get(\"reportedUserId\"));",
+                  "  pm.expect(user.reports).to.be.an(\"array\").and.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "No eligible users",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/notifications",
+            "description": "Target one logged-out fixture ID with a title and message. Expect no eligible recipients.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fixture check\",\n  \"body\": \"Test notification for isolated fixtures.\",\n  \"user_ids\": [\n    \"{{loggedOutId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"No eligible users result\", () => {",
+                  "  pm.expect(data).to.deep.equal({sent: 0, failed: 0});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Selected users",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/notifications",
+            "description": "Provide a title, message, one eligible ID and one logged-out ID. Only the eligible device counts as sent.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fixture check\",\n  \"body\": \"Test notification for isolated fixtures.\",\n  \"user_ids\": [\n    \"{{userId}}\",\n    \"{{loggedOutId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Selected users result\", () => {",
+                  "  pm.expect(data).to.deep.equal({sent: 1, failed: 0});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Broadcast",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/notifications",
+            "description": "Send title and body with all set to true and no user_ids. In this isolated fixture two eligible accounts share one device token. Expect one accepted send. Use only with simulated delivery.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Fixture check\",\n  \"body\": \"Test notification for isolated fixtures.\",\n  \"all\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Broadcast result\", () => {",
+                  "  pm.expect(data.sent).to.equal(1);",
+                  "  pm.expect(data.failed).to.equal(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Provider failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/notifications",
+            "description": "Send to one eligible fixture using the simulated outage title. Expect one failed attempt. This title only simulates failure in the test harness.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Simulate outage\",\n  \"body\": \"Test notification for isolated fixtures.\",\n  \"user_ids\": [\n    \"{{userId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 502\", () => pm.response.to.have.status(502));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Provider failure result\", () => {",
+                  "  pm.expect(data).to.deep.equal({sent: 0, failed: 1});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Suspend reported user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/reported-users/{{reportedUserId}}/suspend",
+            "description": "Provide a reported test user ID. No body. Revokes mobile access and returns the ID with banned status."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Suspend reported user result\", () => {",
+                  "  pm.expect(data.user_id).to.equal(pm.variables.get(\"reportedUserId\"));",
+                  "  pm.expect(data.status).to.equal(\"banned\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check suspended user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/reported-users?search=&page=1&limit=20&sort_by=created_at&sort_order=desc",
+            "description": "Read the first page after suspension. The reported fixture should remain visible as banned."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Check suspended user result\", () => {",
+                  "  const user = data.users.find(row => row._id === pm.variables.get(\"reportedUserId\"));",
+                  "  pm.expect(user.status).to.equal(\"banned\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/logout",
+            "description": "Revoke this admin's bearer token without a request body. Logout remains available after the protected request limit. Expect HTTP 200 and empty data."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Sign out result\", () => {",
+                  "  pm.expect(data).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject revoked session",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/admin/dashboard",
+            "description": "Use the revoked token. Expect HTTP 401 and no dashboard data."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "const reply = pm.response.json();",
+                  "pm.test(\"Response envelope\", () => {",
+                  "  pm.expect(reply.status).to.equal(pm.response.code);",
+                  "  pm.expect(reply.message).to.be.a(\"string\");",
+                  "  pm.expect(reply.data).to.be.an(\"object\");",
+                  "});",
+                  "const data = reply.data;",
+                  "pm.test(\"Reject revoked session result\", () => {",
+                  "  pm.expect(data).to.be.empty;",
+                  "  pm.collectionVariables.unset(\"adminToken\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

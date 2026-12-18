@@ -327,3 +327,12 @@
     display: none;
   }
 }
+
+.user-role {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: normal;
+}

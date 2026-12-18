@@ -5,23 +5,21 @@ import { FaEye, FaEyeSlash, FaMoon, FaSun } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "../styles/login.css";
 import { adminLogin } from "../Action/action";
-import { hasSession, setSession } from "../coreFIles/session";
-import type { AdminAuthResponse, ApiSuccessResponse, LoginSession } from "../types/auth";
+import { getSession, setSession } from "../coreFIles/session";
+import type { Credentials } from "../types/auth";
+import { validateCredentials } from "../coreFIles/validation";
+import { errorMessage } from "../coreFIles/helper";
 import { useTheme } from "../theme/ThemeContext";
 
-interface LoginValues {
-  email: string;
-  password: string;
-}
-
-type LoginErrors = Partial<Record<keyof LoginValues, string>>;
+type LoginErrors = Partial<Record<keyof Credentials, string>>;
 
 const Login = () => {
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [eyelogin, seteyelogin] = useState(true);
-  const [formValues, setFormValues] = useState<LoginValues>({ email: "", password: "" });
+  const [formValues, setFormValues] = useState<Credentials>({ email: "", password: "" });
   const [formErrors, setFormErrors] = useState<LoginErrors>({});
-  const [touchedFields, setTouchedFields] = useState<Record<keyof LoginValues, boolean>>({
+  const [touchedFields, setTouchedFields] = useState<Record<keyof Credentials, boolean>>({
     email: false,
     password: false,
   });
@@ -29,51 +27,37 @@ const Login = () => {
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
-    if (hasSession()) {
+    if (getSession()) {
       navigate(buildPath("dashboard"), { replace: true });
     }
   }, [navigate]);
 
-  const validateLogin = (values: LoginValues): LoginErrors => {
-    const errors: LoginErrors = {};
-
-    if (!values.email) {
-      errors.email = "Email is required";
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
-      errors.email = "Invalid email format";
-    }
-
-    if (!values.password) {
-      errors.password = "Password is required";
-    }
-
-    return errors;
-  };
-
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;
-    const fieldName = name as keyof LoginValues;
+    const fieldName = name as keyof Credentials;
     const updatedValues = { ...formValues, [fieldName]: value };
 
+    setError("");
     setFormValues(updatedValues);
 
     if (touchedFields[fieldName]) {
-      setFormErrors(validateLogin(updatedValues));
+      setFormErrors(validateCredentials(updatedValues));
     }
   };
 
   const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
-    const fieldName = event.target.name as keyof LoginValues;
+    const fieldName = event.target.name as keyof Credentials;
     const updatedTouchedFields = { ...touchedFields, [fieldName]: true };
 
     setTouchedFields(updatedTouchedFields);
-    setFormErrors(validateLogin(formValues));
+    setFormErrors(validateCredentials(formValues));
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loading) return;
 
-    const validationErrors = validateLogin(formValues);
+    const validationErrors = validateCredentials(formValues);
     setTouchedFields({ email: true, password: true });
     setFormErrors(validationErrors);
 
@@ -83,32 +67,12 @@ const Login = () => {
 
     try {
       setLoading(true);
-      const responseData = await adminLogin<LoginValues>(formValues) as ApiSuccessResponse<AdminAuthResponse>;
-      const adminData = responseData?.data;
-
-      if (!responseData?.success || !adminData?.email || !adminData?.accessToken) {
-        toast.error(responseData?.message || responseData?.msg || "Invalid email or password");
-        return;
-      }
-
-      const sessionData: LoginSession = {
-        user: {
-          _id: adminData._id,
-          username: adminData.username || adminData.email,
-          email: adminData.email,
-        },
-        accessToken: adminData.accessToken,
-        refreshToken: adminData.refreshToken,
-      };
-
-      setSession(sessionData);
-      toast.success(responseData.message || "Signed in successfully");
+      setError("");
+      setSession(await adminLogin(formValues));
+      toast.success("Signed in successfully");
       navigate(buildPath("dashboard"), { replace: true });
-    } catch (error: any) {
-      toast.error(
-        error?.response?.data?.message ||
-        "Unable to sign in. Please verify your credentials and API setup."
-      );
+    } catch (error) {
+      setError(errorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -156,9 +120,11 @@ const Login = () => {
 
               <form className="love-login-form" onSubmit={handleSubmit} noValidate>
                 <div className="form-group text-start">
-                  <label className="text-white mb-1">Email</label>
+                  <label className="mb-1" htmlFor="login-email">Email</label>
                   <input
-                    type="text"
+                    type="email"
+                    id="login-email"
+                    autoComplete="username"
                     className="form-control love-login-input"
                     placeholder="Enter your work email"
                     name="email"
@@ -172,13 +138,15 @@ const Login = () => {
                 </div>
 
                 <div className="form-group text-start mt-3">
-                  <label className="text-white mb-1">Password</label>
+                  <label className="mb-1" htmlFor="login-password">Password</label>
                   <div className="position-relative">
                     <input
                       type={eyelogin ? "password" : "text"}
                       className="form-control love-login-input"
                       placeholder="Enter your password"
                       name="password"
+                      id="login-password"
+                      autoComplete="current-password"
                       value={formValues.password}
                       onChange={handleChange}
                       onBlur={handleBlur}
@@ -186,6 +154,7 @@ const Login = () => {
                     <button
                       type="button"
                       className="love-login-eye"
+                      aria-label={eyelogin ? "Show password" : "Hide password"}
                       onClick={() => seteyelogin(!eyelogin)}
                     >
                       {eyelogin ? <FaEyeSlash /> : <FaEye />}
@@ -197,6 +166,7 @@ const Login = () => {
                   )}
                 </div>
 
+                {error && <p className="love-login-error" role="alert">{error}</p>}
                 <button
                   type="submit"
                   className="btn btn-primary love-login-submit mt-15"

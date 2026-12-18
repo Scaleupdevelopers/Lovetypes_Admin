@@ -1,252 +1,22 @@
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import Header from "../directives/header";
 import Footer from "../directives/footer";
 import Sidebar from "../directives/sidebar";
 import DataTable, { type TableColumn, type TableStyles } from "react-data-table-component";
-import { Button, Modal, Form } from "react-bootstrap";
-import Swal from "sweetalert2";
-import { FaEdit, FaTrash, FaEye, FaPlus, FaSearch } from "react-icons/fa";
-import '../styles/userlist.css';
-
-type UserRole = "ADMIN" | "MANAGER" | "USER";
-type UserStatus = "Active" | "Inactive";
-type ModalType = "view" | "edit" | "add";
-
-interface UserRecord {
-  id: number;
-  name: string;
-  email: string;
-  mobile: string;
-  role: UserRole;
-  status: UserStatus;
-  password?: string;
-}
-
-interface UserFormState {
-  name: string;
-  email: string;
-  mobile: string;
-  password: string;
-  role: UserRole;
-}
-
-type UserFormErrors = Partial<Record<keyof UserFormState, string>>;
-
-const STATIC_USERS: UserRecord[] = [
-  {
-    id: 1,
-    name: "John Doe",
-    email: "john@example.com",
-    mobile: "+1 234-567-8901",
-    role: "ADMIN",
-    status: "Active",
-  },
-  {
-    id: 2,
-    name: "Jane Smith",
-    email: "jane@example.com",
-    mobile: "+1 345-678-9012",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 3,
-    name: "Robert Johnson",
-    email: "robert@example.com",
-    mobile: "+1 456-789-0123",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 4,
-    name: "Emily Williams",
-    email: "emily@example.com",
-    mobile: "+1 567-890-1234",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 5,
-    name: "Michael Brown",
-    email: "michael@example.com",
-    mobile: "+1 678-901-2345",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 6,
-    name: "Sarah Davis",
-    email: "sarah@example.com",
-    mobile: "+1 789-012-3456",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 7,
-    name: "Daniel Clark",
-    email: "daniel@example.com",
-    mobile: "+1 801-123-4567",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 8,
-    name: "Olivia Lewis",
-    email: "olivia@example.com",
-    mobile: "+1 802-234-5678",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 9,
-    name: "Matthew Walker",
-    email: "matthew@example.com",
-    mobile: "+1 803-345-6789",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 10,
-    name: "Sophia Hall",
-    email: "sophia@example.com",
-    mobile: "+1 804-456-7890",
-    role: "ADMIN",
-    status: "Active",
-  },
-  {
-    id: 11,
-    name: "James Allen",
-    email: "james@example.com",
-    mobile: "+1 805-567-8901",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 12,
-    name: "Ava Young",
-    email: "ava@example.com",
-    mobile: "+1 806-678-9012",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 13,
-    name: "Benjamin King",
-    email: "benjamin@example.com",
-    mobile: "+1 807-789-0123",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 14,
-    name: "Mia Wright",
-    email: "mia@example.com",
-    mobile: "+1 808-890-1234",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 15,
-    name: "Elijah Scott",
-    email: "elijah@example.com",
-    mobile: "+1 809-901-2345",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 16,
-    name: "Charlotte Green",
-    email: "charlotte@example.com",
-    mobile: "+1 810-012-3456",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 17,
-    name: "Lucas Adams",
-    email: "lucas@example.com",
-    mobile: "+1 811-123-4567",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 18,
-    name: "Amelia Baker",
-    email: "amelia@example.com",
-    mobile: "+1 812-234-5678",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 19,
-    name: "Henry Nelson",
-    email: "henry@example.com",
-    mobile: "+1 813-345-6789",
-    role: "ADMIN",
-    status: "Active",
-  },
-  {
-    id: 20,
-    name: "Evelyn Carter",
-    email: "evelyn@example.com",
-    mobile: "+1 814-456-7890",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 21,
-    name: "Alexander Mitchell",
-    email: "alexander@example.com",
-    mobile: "+1 815-567-8901",
-    role: "MANAGER",
-    status: "Inactive",
-  },
-  {
-    id: 22,
-    name: "Harper Perez",
-    email: "harper@example.com",
-    mobile: "+1 816-678-9012",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 23,
-    name: "Michael Roberts",
-    email: "michael.roberts@example.com",
-    mobile: "+1 817-789-0123",
-    role: "USER",
-    status: "Active",
-  },
-  {
-    id: 24,
-    name: "Abigail Turner",
-    email: "abigail@example.com",
-    mobile: "+1 818-890-1234",
-    role: "USER",
-    status: "Inactive",
-  },
-  {
-    id: 25,
-    name: "Sebastian Phillips",
-    email: "sebastian@example.com",
-    mobile: "+1 819-901-2345",
-    role: "MANAGER",
-    status: "Active",
-  },
-  {
-    id: 26,
-    name: "Emily Campbell",
-    email: "emily.campbell@example.com",
-    mobile: "+1 820-012-3456",
-    role: "USER",
-    status: "Active",
-  },
-  ];
+import { FaBell, FaEye, FaSearch } from "react-icons/fa";
+import { getUsers } from "../Action/action";
+import { useAdminData } from "../coreFIles/useAdminData";
+import type { ListQuery, UserSummary } from "../types/admin";
+import ProfileDialog, { localTime, mediaUrl, Status } from "./UserProfile";
+import SuspendDialog from "./SuspendDialog";
+import NotificationDialog from "./NotificationDialog";
+import "../styles/userlist.css";
 
 const tableStyles: TableStyles = {
   table: { style: { backgroundColor: "transparent" } },
   headRow: { style: { minHeight: "58px", background: "var(--table-header-bg)", borderBottom: "1px solid var(--border-color)" } },
-  headCells: { style: { color: "var(--text-primary)", fontSize: "13px", fontWeight: 700, paddingLeft: "22px", paddingRight: "22px" } },
+  headCells: { style: { color: "var(--text-primary)", fontSize: "13px", fontWeight: 700, paddingLeft: "14px", paddingRight: "14px" } },
   rows: {
     style: {
       minHeight: "74px",
@@ -260,314 +30,219 @@ const tableStyles: TableStyles = {
       outline: "none",
     },
   },
-  cells: { style: { paddingLeft: "22px", paddingRight: "22px", fontSize: "14px" } },
-  pagination: { style: { minHeight: "64px", background: "var(--card-bg)", color: "var(--text-muted)", borderTop: "1px solid var(--border-color)" } },
+  cells: { style: { paddingLeft: "14px", paddingRight: "14px", fontSize: "14px" } },
 };
 
-const emptyForm: UserFormState = { name: "", email: "", mobile: "", password: "", role: "USER" };
+const initialQuery: ListQuery = {
+  search: "", page: 1, limit: 20, sort_by: "created_at", sort_order: "desc",
+};
 
-export default function UserList() {
-  const [userData, setUserData] = useState(STATIC_USERS);
-  const [searchTerm, setSearchTerm] = useState("");
+const sorts = [
+  { label: "Newest first", sort_by: "created_at", sort_order: "desc" },
+  { label: "Oldest first", sort_by: "created_at", sort_order: "asc" },
+  { label: "Name A–Z", sort_by: "name", sort_order: "asc" },
+  { label: "Name Z–A", sort_by: "name", sort_order: "desc" },
+] as const;
 
-  const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState<ModalType>("view");
-  const [selectedUser, setSelectedUser] = useState<UserRecord | null>(null);
-  const [form, setForm] = useState(emptyForm);
-  const [errors, setErrors] = useState<UserFormErrors>({});
+export default function UserList({ reported = false }: { reported?: boolean }) {
+  const [query, setQuery] = useState(initialQuery);
+  const [search, setSearch] = useState("");
+  const [profileId, setProfileId] = useState<string>();
+  const [suspending, setSuspending] = useState<UserSummary>();
+  const [selected, setSelected] = useState<string[]>([]);
+  const [composing, setComposing] = useState(false);
+  const load = useCallback((signal: AbortSignal) => getUsers(query, reported, signal), [query, reported]);
+  const { data, error, reload } = useAdminData(load);
 
-  const filteredUsers = useMemo(() => {
-    const normalizedSearch = searchTerm.trim().toLowerCase();
+  useEffect(() => {
+    const term = search.trim();
+    if (term === query.search) return;
+    const timer = setTimeout(() => setQuery(current => ({ ...current, search: term, page: 1 })), 350);
+    return () => clearTimeout(timer);
+  }, [search, query.search]);
 
-    return userData.filter((user) => {
-      const matchesSearch = !normalizedSearch || [user.name, user.email, user.mobile, user.role]
-        .join(" ")
-        .toLowerCase()
-        .includes(normalizedSearch);
-
-      return matchesSearch;
-    });
-  }, [searchTerm, userData]);
-
-  const handleView = (row: UserRecord) => {
-    setModalType("view");
-    setSelectedUser(row);
-    setForm({ ...emptyForm, ...row });
-    setErrors({});
-    setShowModal(true);
-  };
-
-  const handleEdit = (row: UserRecord) => {
-    setModalType("edit");
-    setSelectedUser(row);
-    setForm({ ...emptyForm, ...row });
-    setErrors({});
-    setShowModal(true);
-  };
-
-  const openAddModal = () => {
-    setModalType("add");
-    setSelectedUser(null);
-    setForm(emptyForm);
-    setErrors({});
-    setShowModal(true);
-  };
-
-  const handleSubmit = () => {
-    const nextErrors: UserFormErrors = {};
-    if (!form.name.trim()) nextErrors.name = "Name is required.";
-    if (!form.email.trim()) nextErrors.email = "Email is required.";
-    if (!form.mobile.trim()) nextErrors.mobile = "Mobile is required.";
-    if (modalType === "add" && !form.password.trim()) nextErrors.password = "Password is required.";
-
-    if (Object.keys(nextErrors).length) {
-      setErrors(nextErrors);
-      return;
+  useEffect(() => {
+    if (data && query.page > Math.max(1, data.totalPages)) {
+      setQuery(current => ({ ...current, page: Math.max(1, data.totalPages) }));
     }
+  }, [query.page, data]);
 
-    if (modalType === "add") {
-      setUserData((users) => [
-        ...users,
-        { id: Math.max(0, ...users.map((user) => user.id)) + 1, ...form, status: "Active" },
-      ]);
-      Swal.fire("Success", "User added", "success");
-    } else if (selectedUser) {
-      setUserData((users) => users.map((user) => (
-        user.id === selectedUser.id ? { ...user, ...form } : user
-      )));
-      Swal.fire("Success", "User updated", "success");
-    }
-    setShowModal(false);
-  };
+  const handleMissing = useCallback((id: string) => {
+    setSuspending(undefined);
+    setProfileId(undefined);
+    setSelected(current => current.filter(item => item !== id));
+    toast.error("This account or report is no longer available. Refreshing the list.");
+    reload();
+  }, [reload]);
 
-  const handleDelete = (id: number) => {
-    Swal.fire({
-      title: "Are you sure?",
-      text: "You want to delete this user.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Yes, delete",
-    }).then((result) => {
-      if (result.isConfirmed) {
-        setUserData((users) => users.filter((u) => u.id !== id));
-        Swal.fire("Success", "User Deleted", "success");
-      }
+  function toggleSelection(id: string) {
+    setSelected(current => current.includes(id)
+      ? current.filter(item => item !== id)
+      : current.length < 500 ? [...current, id] : current);
+  }
+
+  const columns: TableColumn<UserSummary>[] = [];
+  if (!reported) {
+    columns.push({
+      name: "Select", width: "94px", ignoreRowClick: true,
+      cell: user => (
+        <input type="checkbox" checked={selected.includes(user._id)}
+          aria-label={`Select ${user.email}`} disabled={selected.length >= 500 && !selected.includes(user._id)}
+          onChange={() => toggleSelection(user._id)} />
+      ),
     });
-  };
-
-  const columns: TableColumn<UserRecord>[] = [
+  }
+  columns.push(
     {
-      name: "Name",
-      cell: (row: UserRecord) => (
-        <div className="user-identity">
-          <div className="user-meta">
-            <span className="user-name-text">{row.name}</span>
-            <span className="user-email-text">{row.email}</span>
-          </div>
+      name: "User", minWidth: "220px", grow: 1.5,
+      cell: user => (
+        <button className="user-identity" onClick={() => setProfileId(user._id)}>
+          {mediaUrl(user.profile_photo) && (
+            <img src={user.profile_photo} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          )}
+          <span className="user-meta">
+            <span className="user-name-text">{user.name || "Unnamed user"}{user.age != null && `, ${user.age}`}</span>
+            <span className="user-email-text" title={user.email}>{user.email}</span>
+          </span>
+        </button>
+      ),
+    },
+    {
+      name: "Subscription", minWidth: "140px",
+      cell: user => (
+        <div className="user-meta subscription">
+          <span>{user.subscription_plan}</span>
+          <span className="user-email-text">{user.subscription_status}</span>
         </div>
       ),
-      selector: (row: UserRecord) => row.name,
-      sortable: true,
-      grow: 1.35,
     },
-    {
-      name: "Mobile",
-      cell: (row: UserRecord) => <span className="table-main-text">{row.mobile}</span>,
-      selector: (row: UserRecord) => row.mobile,
-      sortable: true,
-      grow: 0.95,
-    },
-    {
-      name: "Role",
-      cell: (row: UserRecord) => <span className={`role-pill role-${row.role.toLowerCase()}`}>{row.role}</span>,
-      selector: (row: UserRecord) => row.role,
-      sortable: true,
-      grow: 0.72,
-    },
-    {
-      name: "Status",
-      cell: (row: UserRecord) => <span className={`status-badge status-${row.status.toLowerCase()}`}>{row.status}</span>,
-      selector: (row: UserRecord) => row.status,
-      sortable: true,
-      grow: 0.75,
-    },
-    {
-      name: "Actions",
-      cell: (row: UserRecord) => (
-        <div className="action-icons">
-          <button
-            className="action-btn view-btn"
-            onClick={() => handleView(row)}
-            title="View"
-          >
-            <FaEye />
-          </button>
-          <button
-            className="action-btn edit-btn"
-            onClick={() => handleEdit(row)}
-            title="Edit"
-          >
-            <FaEdit />
-          </button>
-          <button
-            className="action-btn delete-btn"
-            onClick={() => handleDelete(row.id)}
-            title="Delete"
-          >
-            <FaTrash />
-          </button>
-        </div>
+    { name: "Status", minWidth: "138px", cell: user => <Status status={user.status} /> },
+    { name: "Joined", minWidth: "138px", cell: user => localTime(user.created_at) },
+  );
+  if (reported) {
+    columns.push({
+      name: "Reports", minWidth: "210px", grow: 1.4,
+      cell: user => (
+        <ul className="reports">
+          {user.reports?.map((report, index) => (
+            <li key={index}>
+              {report.report_reason}
+              <small>{localTime(report.created_at)}</small>
+            </li>
+          ))}
+        </ul>
       ),
-      width: "132px",
-      center: true,
-    },
-  ];
+    });
+  }
+  columns.push({
+    name: "Actions", width: reported ? "176px" : "104px", ignoreRowClick: true,
+    cell: user => (
+      <div className="action-icons">
+        <button className="action-btn view-btn" aria-label={`View ${user.email}`}
+          title="View profile" onClick={() => setProfileId(user._id)}>
+          <FaEye />
+        </button>
+        {reported && user.status !== "banned" && (
+          <button className="btn btn-sm suspend-button" onClick={() => setSuspending(user)}>Suspend</button>
+        )}
+      </div>
+    ),
+  });
 
   return (
-    <>
-      <div className="wrapper">
-        <Header />
-        <Sidebar />
-
-        <div className="content-wrapper user-list-page">
-          <section className="content">
-            <div className="user-list-intro">
-              <div className="intro-copy">
-                <h1>Users</h1>
-                <p>Manage all users from one clean table.</p>
-              </div>
+    <div className="admin-dashboard">
+      <Header />
+      <Sidebar />
+      <main className="content-wrapper user-list-page">
+        <section className="content">
+          <div className="user-list-intro">
+            <div>
+              <h1>{reported ? "Reported users" : "Users"}</h1>
+              <p>{reported ? "Review reports and suspend accounts when needed." :
+                "Select up to 500 users across pages or notify all eligible users."}</p>
             </div>
-            <div className="box user-list-card">
-              <div className="box-header with-border">
-                <div className="table-toolbar">
-                  <label className="table-search">
-                    <FaSearch />
-                    <input
-                      type="search"
-                      placeholder="Search users"
-                      value={searchTerm}
-                      onChange={(e: ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-                    />
-                  </label>
-                  <Button className="btn btn-primary add-user-btn" onClick={openAddModal}>
-                    <FaPlus /> Add user
-                  </Button>
-                </div>
+            {!reported && (
+              <div className="selection-actions">
+                {selected.length > 0 && (
+                  <button className="btn btn-secondary" onClick={() => setSelected([])}>Clear ({selected.length})</button>
+                )}
+                <button className="btn btn-primary add-user-btn" onClick={() => setComposing(true)}>
+                  <FaBell /> Send notification
+                </button>
               </div>
-
-              <div className="box-body">
-                <DataTable
-                  columns={columns}
-                  data={filteredUsers}
-                  pagination
-                  paginationPerPage={10}
-                  paginationRowsPerPageOptions={[10, 20, 50]}
-                  highlightOnHover
-                  responsive
-                  customStyles={tableStyles}
-                  noDataComponent="No users found"
-                />
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <Footer />
-      </div>
-
-      <Modal show={showModal} onHide={() => setShowModal(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>
-            {modalType === "add" ? "Add New User" : modalType === "edit" ? "Edit User" : "User Details"}
-          </Modal.Title>
-        </Modal.Header>
-
-        <Modal.Body>
-          <Form>
-            <Form.Group>
-              <Form.Label>Name</Form.Label>
-              <Form.Control
-                value={form.name}
-                disabled={modalType === "view"}
-                onChange={(e) => {
-                  setForm({ ...form, name: e.target.value });
-                  if (errors.name) setErrors({ ...errors, name: "" });
-                }}
-              />
-              {errors.name && <small className="text-danger">{errors.name}</small>}
-            </Form.Group>
-
-            <Form.Group className="mt-2">
-              <Form.Label>Email</Form.Label>
-              <Form.Control
-                value={form.email}
-                disabled={modalType === "view"}
-                onChange={(e) => {
-                  setForm({ ...form, email: e.target.value });
-                  if (errors.email) setErrors({ ...errors, email: "" });
-                }}
-              />
-              {errors.email && <small className="text-danger">{errors.email}</small>}
-            </Form.Group>
-
-            <Form.Group className="mt-2">
-              <Form.Label>Mobile</Form.Label>
-              <Form.Control
-                value={form.mobile}
-                disabled={modalType === "view"}
-                onChange={(e) => {
-                  setForm({ ...form, mobile: e.target.value });
-                  if (errors.mobile) setErrors({ ...errors, mobile: "" });
-                }}
-              />
-              {errors.mobile && <small className="text-danger">{errors.mobile}</small>}
-            </Form.Group>
-
-            {modalType === "add" && (
-              <Form.Group className="mt-2">
-                <Form.Label>Password</Form.Label>
-                <Form.Control
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => {
-                    setForm({ ...form, password: e.target.value });
-                    if (errors.password) setErrors({ ...errors, password: "" });
-                  }}
-                />
-                {errors.password && <small className="text-danger">{errors.password}</small>}
-              </Form.Group>
             )}
-
-            <Form.Group className="mt-2">
-              <Form.Label>Role</Form.Label>
-              <Form.Select
-                value={form.role}
-                disabled={modalType === "view"}
-                onChange={(e) => {
-                  setForm({ ...form, role: e.target.value as UserRole });
-                  if (errors.role) setErrors({ ...errors, role: "" });
-                }}
-              >
-                <option value="ADMIN">ADMIN</option>
-                <option value="MANAGER">MANAGER</option>
-                <option value="USER">USER</option>
-              </Form.Select>
-              {errors.role && <small className="text-danger">{errors.role}</small>}
-            </Form.Group>
-          </Form>
-        </Modal.Body>
-
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setShowModal(false)}>
-            Cancel
-          </Button>
-          {modalType !== "view" && (
-            <Button variant="primary" onClick={handleSubmit}>
-              {modalType === "add" ? "Add User" : "Update User"}
-            </Button>
-          )}
-        </Modal.Footer>
-      </Modal>
-    </>
+          </div>
+          <div className="box user-list-card">
+            <div className="box-header with-border">
+              <div className="table-toolbar">
+                <label className="table-search">
+                  <FaSearch />
+                  <input type="search" aria-label="Search users" placeholder="Search name or email"
+                    value={search} maxLength={254} onChange={event => setSearch(event.target.value)} />
+                </label>
+                <select className="toolbar-select" aria-label="Sort users"
+                  value={sorts.findIndex(sort => sort.sort_by === query.sort_by && sort.sort_order === query.sort_order)}
+                  onChange={event => {
+                    const { sort_by, sort_order } = sorts[Number(event.target.value)];
+                    setQuery({ ...query, sort_by, sort_order, page: 1 });
+                  }}>
+                  {sorts.map((sort, index) => <option key={sort.label} value={index}>{sort.label}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="box-body">
+              {error ? (
+                <div className="list-feedback" role="alert">
+                  <p>{error.message}</p>
+                  <button className="btn btn-secondary" onClick={reload}>Retry</button>
+                </div>
+              ) : !data ? <p className="list-feedback" role="status">Loading users…</p> : (
+                <DataTable
+                  keyField="_id" data={data.users} columns={columns}
+                  onRowClicked={user => setProfileId(user._id)}
+                  highlightOnHover pointerOnHover responsive customStyles={tableStyles}
+                  noDataComponent={<p className="list-feedback">No users found.</p>}
+                />
+              )}
+            </div>
+            <div className="list-pagination">
+              <label>Rows per page
+                <select className="toolbar-select" value={query.limit}
+                  onChange={event => setQuery({ ...query, limit: Number(event.target.value), page: 1 })}>
+                  {[10, 20, 50, 100].map(size => <option key={size}>{size}</option>)}
+                </select>
+              </label>
+              <span aria-live="polite">
+                {data && `${data.total} ${data.total === 1 ? "user" : "users"} · Page ${data.totalPages ? data.page : 0} of ${data.totalPages}`}
+              </span>
+              <div className="action-icons">
+                <button className="btn btn-secondary" disabled={!data?.totalPages || query.page === 1}
+                  onClick={() => setQuery({ ...query, page: query.page - 1 })}>Previous</button>
+                <button className="btn btn-secondary" disabled={!data || query.page >= Math.min(1000000, data.totalPages)}
+                  onClick={() => setQuery({ ...query, page: query.page + 1 })}>Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <Footer />
+      {suspending ? (
+        <SuspendDialog user={suspending} onClose={() => setSuspending(undefined)} onMissing={handleMissing}
+          onSuccess={() => {
+            setSuspending(undefined);
+            toast.success("User suspended.");
+            reload();
+          }} />
+      ) : profileId && (
+        <ProfileDialog id={profileId} onClose={() => setProfileId(undefined)} onMissing={handleMissing}
+          onSuspend={reported ? setSuspending : undefined} />
+      )}
+      {composing && (
+        <NotificationDialog selected={selected} onClose={sent => {
+          setComposing(false);
+          if (sent) setSelected([]);
+        }} />
+      )}
+    </div>
   );
 }

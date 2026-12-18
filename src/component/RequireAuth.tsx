@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { buildPath } from "../coreFIles/config";
-import { hasSession } from "../coreFIles/session";
+import { getSession, subscribeSession } from "../coreFIles/session";
 
 interface RequireAuthProps {
   children: ReactNode;
@@ -10,7 +10,8 @@ interface RequireAuthProps {
 const RequireAuth = ({ children }: RequireAuthProps) => {
   const location = useLocation();
 
-  if (!hasSession()) {
+  const session = useSyncExternalStore(subscribeSession, getSession);
+  if (!session) {
     return <Navigate to={buildPath("login")} replace state={{ from: location }} />;
   }
 
